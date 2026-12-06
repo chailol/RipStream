@@ -13,25 +13,34 @@ A Dockerized web application for bulk-downloading YouTube playlists and videos a
 
 ## Quick Start (Docker Compose)
 
-1. Open PowerShell and navigate to the project directory first:
+1. Clone the repository and navigate to the project directory:
 
-   ```powershell
-   cd C:\Users\ffckt\.gemini\antigravity\scratch\RipStream
+   ```bash
+   git clone https://github.com/13cb/RipStream.git
+   cd RipStream
    ```
 
-2. *(Optional)* Edit `.env` to change where files are saved on your computer:
+2. *(Optional)* Create or edit `.env` to change where files are saved on your computer:
 
    ```env
-   HOST_DOWNLOAD_DIR=C:/Users/YourName/Music/YouTube
+   HOST_DOWNLOAD_DIR=./downloads
    ```
 
 3. Build and start the container:
 
-   ```powershell
+   ```bash
    docker compose up -d --build
    ```
 
 4. Open your browser to `http://localhost:5056`.
+
+### Or Run Directly from Docker Hub
+
+Pre-built images are available on Docker Hub at `chailol/ripstream`:
+
+```bash
+docker run -d -p 5056:5056 -v ./downloads:/downloads chailol/ripstream
+```
 
 ## Changing Save Location & File Naming
 
