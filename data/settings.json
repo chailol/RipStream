@@ -1,0 +1,9 @@
+{
+  "download_dir": "/downloads",
+  "subfolder": "",
+  "naming_preset": "custom",
+  "custom_template": "%(title)s - %(artist,uploader|Unknown)s.%(ext)s",
+  "quality": "192",
+  "embed_metadata": true,
+  "use_archive": true
+}

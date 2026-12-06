@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RipStream</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: monospace;
+      background: #011817;
+      color: #eaf2f1;
+      margin: 0;
+      padding: 12px;
+      font-size: 13px;
+    }
+    a { color: #6C91BF; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #6C91BF;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 16px; margin: 0; color: #eaf2f1; }
+    h2 { font-size: 14px; margin: 0 0 8px 0; border-bottom: 1px solid #6C91BF; padding-bottom: 4px; color: #eaf2f1; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .layout > div { min-width: 0; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+    }
+    .panel {
+      border: 1px solid #6C91BF;
+      background: #062422;
+      padding: 10px;
+      margin-bottom: 12px;
+      border-radius: 10px;
+    }
+    textarea, input[type="text"], select {
+      background: #011211;
+      color: #eaf2f1;
+      border: 1px solid #6C91BF;
+      padding: 5px;
+      font-family: monospace;
+      font-size: 12px;
+      width: 100%;
+      border-radius: 6px;
+    }
+    textarea:focus, input[type="text"]:focus, select:focus {
+      outline: none;
+      border-color: #AF2D5A;
+    }
+    textarea { min-height: 100px; resize: vertical; }
+    button, a.btn-link {
+      background: #6C91BF;
+      color: #fff;
+      border: 1px solid #88a9d1;
+      padding: 4px 8px;
+      font-family: monospace;
+      font-size: 12px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      border-radius: 6px;
+    }
+    button:hover, a.btn-link:hover { background: #7d9fc9; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    .btn-primary { background: #AF2D5A; border-color: #c94774; color: #fff; }
+    .btn-primary:hover { background: #c23868; }
+    .btn-primary:disabled { background: #143331; border-color: #4a6b8a; color: #8da6a4; }
+    input[type="checkbox"] { accent-color: #AF2D5A; }
+    label.field { display: block; font-size: 11px; color: #a7c0be; }
+    label.field > input, label.field > select { margin-top: 3px; }
+    .toggles { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; }
+    .toggles label { cursor: pointer; }
+    .actions { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .preview {
+      margin-top: 8px;
+      padding: 5px;
+      background: #011211;
+      border: 1px solid #6C91BF;
+      font-size: 11px;
+      color: #a7c0be;
+      word-break: break-all;
+      border-radius: 6px;
+    }
+    .custom-box {
+      margin-top: 8px;
+      padding: 8px;
+      border: 1px dashed #6C91BF;
+      background: #041d1b;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border-radius: 6px;
+    }
+    .tokens { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 11px; }
+    button[data-tip], a.btn-link[data-tip] { position: relative; }
+    button[data-tip]:hover::after, a.btn-link[data-tip]:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #011211;
+      color: #eaf2f1;
+      border: 1px solid #6C91BF;
+      padding: 4px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      white-space: nowrap;
+      z-index: 80;
+      pointer-events: none;
+    }
+    header button[data-tip]:hover::after {
+      bottom: auto;
+      top: calc(100% + 6px);
+      left: auto;
+      right: 0;
+      transform: none;
+    }
+    .zip-toast {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      width: 300px;
+      background: #062422;
+      border: 1px solid #6C91BF;
+      border-radius: 10px;
+      padding: 10px;
+      z-index: 120;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .zip-toast.open { display: flex; }
+    .toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .toolbar-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .toolbar-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .toolbar input[type="text"] { flex: 1; min-width: 140px; }
+    .file-list {
+      max-height: 74vh;
+      overflow-y: auto;
+      border: 1px solid #6C91BF;
+      background: #011211;
+      border-radius: 8px;
+      padding: 6px;
+      scrollbar-width: thin;
+      scrollbar-color: #6C91BF #011211;
+    }
+    .file-list::-webkit-scrollbar { width: 8px; }
+    .file-list::-webkit-scrollbar-track { background: #011211; border-radius: 8px; }
+    .file-list::-webkit-scrollbar-thumb { background: #6C91BF; border-radius: 8px; }
+    .file-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-bottom: 1px solid #133532;
+    }
+    .file-row:hover { background: #082927; }
+    .file-row:last-child { border-bottom: none; }
+    .file-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+    .file-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .file-sub { font-size: 11px; color: #6C91BF; flex-shrink: 0; }
+    .file-actions { display: flex; gap: 4px; flex-shrink: 0; align-items: center; }
+    .pill {
+      font-size: 11px;
+      padding: 1px 6px;
+      border: 1px solid #6C91BF;
+      border-radius: 999px;
+      color: #a7c0be;
+      background: #011211;
+    }
+    .job-item {
+      border: 1px solid #6C91BF;
+      background: #041d1b;
+      padding: 8px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .failed-box {
+      margin-top: 4px;
+      border: 1px solid #AF2D5A;
+      background: #011211;
+      padding: 5px 7px;
+      border-radius: 6px;
+      max-height: 180px;
+      overflow-y: auto;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .job-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+    .status { font-weight: bold; text-transform: uppercase; font-size: 11px; }
+    .status-queued, .status-retrying { color: #a7c0be; }
+    .status-downloading { color: #6C91BF; }
+    .status-completed { color: #8ad1b6; }
+    .status-failed, .status-cancelled { color: #e87a9f; }
+    .bar { width: 100%; height: 6px; background: #011211; border: 1px solid #6C91BF; margin: 4px 0; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: #AF2D5A; }
+    .meta { font-size: 11px; color: #a7c0be; display: flex; justify-content: space-between; gap: 6px; }
+    pre.logs {
+      background: #011211;
+      border: 1px solid #6C91BF;
+      padding: 6px;
+      font-size: 11px;
+      max-height: 140px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      margin: 4px 0 0 0;
+      border-radius: 6px;
+    }
+    .empty { color: #6C91BF; padding: 8px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>RipStream (yt-dlp + ffmpeg)</h1>
+    <button id="updateYtdlpBtn" data-tip="Upgrade yt-dlp inside the container" title="Upgrade yt-dlp inside the container">Update yt-dlp</button>
+  </header>
+
+  <div class="layout">
+    <!-- LEFT COLUMN: DOWNLOADER & QUEUE -->
+    <div>
+      <div class="panel">
+        <h2>Downloader</h2>
+        <textarea id="urlsInput" placeholder="Paste YouTube playlist or video URLs (one per line)..."></textarea>
+
+        <div style="margin-top: 8px;">
+          <label class="field">
+            MP3 Quality
+            <select id="qualitySelect">
+              <option value="320">320 kbps</option>
+              <option value="192" selected>192 kbps</option>
+              <option value="128">128 kbps</option>
+              <option value="0">Best VBR</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="customTemplateBox" class="custom-box">
+          <label class="field">
+            Filename Template
+            <input type="text" id="customTemplateInput" placeholder="%(playlist_title|Singles)s/%(title)s.%(ext)s" />
+          </label>
+          <div class="tokens">
+            <span>Tokens:</span>
+            <button type="button" class="token-chip" data-token="%(title)s" data-tip="Inserts the video/song title" title="Inserts the video/song title">title</button>
+            <button type="button" class="token-chip" data-token="%(artist,uploader|Unknown)s" data-tip="Inserts artist name (falls back to channel uploader)" title="Inserts artist name (falls back to channel uploader)">artist</button>
+            <button type="button" class="token-chip" data-token="%(album,playlist_title|Unknown Album)s" data-tip="Inserts album name (falls back to playlist title)" title="Inserts album name (falls back to playlist title)">album</button>
+            <button type="button" class="token-chip" data-token="%(playlist_title|Singles)s" data-tip="Inserts playlist name (or 'Singles' for single videos)" title="Inserts playlist name (or 'Singles' for single videos)">playlist</button>
+            <button type="button" class="token-chip" data-token="%(playlist_index&{:02d} - |)s" data-tip="Inserts track number in the playlist (e.g. 01 - )" title="Inserts track number in the playlist (e.g. 01 - )">playlist #</button>
+            <button type="button" class="token-chip" data-token="%(track_number&{:02d} - |)s" data-tip="Inserts track number in the album (e.g. 01 - )" title="Inserts track number in the album (e.g. 01 - )">album #</button>
+            <button type="button" class="token-chip" data-token="%(disc_number&{}-|)s" data-tip="Inserts disc number for multi-disc albums (e.g. 1-)" title="Inserts disc number for multi-disc albums (e.g. 1-)">disc #</button>
+            <button type="button" class="token-chip" data-token="%(upload_date>%Y)s" data-tip="Inserts the 4-digit upload year (e.g. 2026)" title="Inserts the 4-digit upload year (e.g. 2026)">year</button>
+            <button type="button" class="token-chip" data-token="%(id)s" data-tip="Inserts the unique YouTube video ID" title="Inserts the unique YouTube video ID">id</button>
+          </div>
+        </div>
+
+        <div class="preview" id="pathPreview"></div>
+
+        <div class="toggles">
+          <label><input type="checkbox" id="metadataCheck" checked /> Embed ID3 metadata</label>
+          <label><input type="checkbox" id="archiveCheck" checked /> Skip duplicates</label>
+        </div>
+
+        <div class="actions">
+          <button class="btn-primary" id="startBtn" data-tip="Queue all pasted URLs for MP3 download" title="Queue all pasted URLs for MP3 download">Start Download</button>
+          <button id="saveDefaultsBtn" data-tip="Save quality and naming settings as defaults" title="Save quality and naming settings as defaults">Save Defaults</button>
+          <span id="formMsg" style="color:#aaa; font-size:12px;"></span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="job-head" style="border-bottom: 1px solid #6C91BF; padding-bottom: 4px; margin-bottom: 8px;">
+          <h2 style="border-bottom:none; padding-bottom:0; margin:0;">Queue</h2>
+          <button id="clearFinishedBtn" data-tip="Remove all completed, failed, or cancelled jobs from the queue" title="Remove all completed, failed, or cancelled jobs from the queue">Clear Finished</button>
+        </div>
+        <div id="jobsContainer">
+          <div class="empty">No jobs yet.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: DOWNLOADED SONGS -->
+    <div>
+      <div class="panel">
+        <div class="job-head" style="border-bottom: 1px solid #6C91BF; padding-bottom: 6px; margin-bottom: 8px;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <h2 style="border-bottom:none; padding-bottom:0; margin:0;">Downloaded Songs</h2>
+            <span class="pill"><span id="fileCount">0</span> tracks</span>
+            <span class="pill" id="totalSizeBadge">0 B</span>
+            <span id="activeDirLabel" style="font-size:11px; color:#6C91BF;"></span>
+          </div>
+          <button id="refreshFilesBtn" data-tip="Reload the list of downloaded MP3s" title="Reload the list of downloaded MP3s">Refresh</button>
+        </div>
+        <div class="toolbar">
+          <div class="toolbar-row">
+            <input type="text" id="fileFilter" placeholder="Filter by song or playlist..." />
+          </div>
+          <div class="toolbar-row">
+            <div class="toolbar-group">
+              <button id="selectAllBtn" data-tip="Select all visible songs" title="Select all visible songs">Select All</button>
+              <button id="clearSelBtn" data-tip="Unselect all checkboxes" title="Unselect all checkboxes">Unselect</button>
+            </div>
+            <div class="toolbar-group">
+              <button class="btn-primary" id="zipSelectedBtn" disabled data-tip="Package selected songs into a .zip named after the playlist" title="Package selected songs into a .zip named after the playlist">Zip Selected</button>
+              <button id="deleteSelBtn" disabled data-tip="Delete selected MP3s and empty folders from disk" title="Delete selected MP3s and empty folders from disk">Delete Selected</button>
+              <button id="clearAllFilesBtn" data-tip="Delete all MP3s, empty folders, and duplicate history for this folder" title="Delete all MP3s, empty folders, and duplicate history for this folder">Clear All</button>
+            </div>
+          </div>
+        </div>
+        <div id="filesContainer" class="file-list">
+          <div class="empty">No MP3 files found.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="zip-toast" id="zipToast">
+    <div class="meta">
+      <strong id="zipToastLabel">Creating zip...</strong>
+      <span id="zipToastPct">0%</span>
+    </div>
+    <div class="bar"><div class="bar-fill" id="zipToastBar" style="width:0%"></div></div>
+  </div>
+
+  <script>
+    const urlsInput = document.getElementById("urlsInput");
+    const qualitySelect = document.getElementById("qualitySelect");
+    const customTemplateInput = document.getElementById("customTemplateInput");
+    const pathPreview = document.getElementById("pathPreview");
+    const metadataCheck = document.getElementById("metadataCheck");
+    const archiveCheck = document.getElementById("archiveCheck");
+    const startBtn = document.getElementById("startBtn");
+    const saveDefaultsBtn = document.getElementById("saveDefaultsBtn");
+    const formMsg = document.getElementById("formMsg");
+    const jobsContainer = document.getElementById("jobsContainer");
+    const filesContainer = document.getElementById("filesContainer");
+    const fileCount = document.getElementById("fileCount");
+    const totalSizeBadge = document.getElementById("totalSizeBadge");
+    const activeDirLabel = document.getElementById("activeDirLabel");
+    const fileFilter = document.getElementById("fileFilter");
+    const selectAllBtn = document.getElementById("selectAllBtn");
+    const clearSelBtn = document.getElementById("clearSelBtn");
+    const zipSelectedBtn = document.getElementById("zipSelectedBtn");
+    const deleteSelBtn = document.getElementById("deleteSelBtn");
+    const clearAllFilesBtn = document.getElementById("clearAllFilesBtn");
+    const refreshFilesBtn = document.getElementById("refreshFilesBtn");
+    const updateYtdlpBtn = document.getElementById("updateYtdlpBtn");
+    const clearFinishedBtn = document.getElementById("clearFinishedBtn");
+    const zipToast = document.getElementById("zipToast");
+    const zipToastLabel = document.getElementById("zipToastLabel");
+    const zipToastPct = document.getElementById("zipToastPct");
+    const zipToastBar = document.getElementById("zipToastBar");
+
+    let allFiles = [];
+    let latestJobs = [];
+    let activeDownloadDir = "/downloads";
+    const selectedFiles = new Set();
+    const openLogIds = new Set();
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[c]);
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / 1048576).toFixed(1) + " MB";
+    }
+
+    function getActiveTemplate() {
+      return customTemplateInput.value.trim() || "%(title)s.%(ext)s";
+    }
+
+    function updatePreview() {
+      const tpl = getActiveTemplate();
+      const example = tpl
+        .replace(/%\(playlist_title[^)]*\)s/g, "My Playlist")
+        .replace(/%\(playlist_index[^)]*\)s/g, "01 - ")
+        .replace(/%\(disc_number[^)]*\)s/g, "1-")
+        .replace(/%\(track_number[^)]*\)s/g, "01 - ")
+        .replace(/%\(album[^)]*\)s/g, "Album Name")
+        .replace(/%\(artist[^)]*\)s/g, "Artist Name")
+        .replace(/%\(uploader[^)]*\)s/g, "Channel Name")
+        .replace(/%\(title[^)]*\)s/g, "Song Title")
+        .replace(/%\(upload_date[^)]*\)s/g, "2026")
+        .replace(/%\(id[^)]*\)s/g, "dQw4w9WgXcQ")
+        .replace(/%\(ext\)s/g, "mp3");
+      const finalExample = example.endsWith(".mp3") ? example : example + ".mp3";
+      const rootDir = activeDownloadDir.replace(/\/+$/, "");
+      pathPreview.textContent = `Out: ${rootDir}/${finalExample}`;
+    }
+
+    async function loadSettings() {
+      const res = await fetch("/api/settings");
+      const data = await res.json();
+      const s = data.settings || {};
+
+      activeDownloadDir = s.download_dir || "/downloads";
+      activeDirLabel.textContent = `[${activeDownloadDir}]`;
+      qualitySelect.value = s.quality || "192";
+      customTemplateInput.value = s.custom_template || "%(playlist_title|Singles)s/%(title)s.%(ext)s";
+      metadataCheck.checked = s.embed_metadata !== false;
+      archiveCheck.checked = s.use_archive !== false;
+
+      updatePreview();
+    }
+
+    async function saveDefaults() {
+      saveDefaultsBtn.disabled = true;
+      try {
+        const res = await fetch("/api/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            naming_preset: "custom",
+            custom_template: customTemplateInput.value,
+            quality: qualitySelect.value,
+            embed_metadata: metadataCheck.checked,
+            use_archive: archiveCheck.checked
+          })
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || "Failed to save defaults");
+        }
+        formMsg.textContent = "Saved.";
+        await fetchFiles();
+      } catch (e) {
+        formMsg.textContent = e.message;
+      } finally {
+        saveDefaultsBtn.disabled = false;
+      }
+    }
+
+    async function startDownload() {
+      const raw = urlsInput.value.trim();
+      if (!raw) {
+        formMsg.textContent = "Paste at least one URL.";
+        return;
+      }
+      startBtn.disabled = true;
+      formMsg.textContent = "Queuing...";
+      try {
+        const res = await fetch("/api/jobs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            urls: raw,
+            quality: qualitySelect.value,
+            naming_template: getActiveTemplate(),
+            embed_metadata: metadataCheck.checked,
+            use_archive: archiveCheck.checked
+          })
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || "Failed to queue job");
+        }
+        urlsInput.value = "";
+        formMsg.textContent = "Queued.";
+        await fetchJobs();
+      } catch (e) {
+        formMsg.textContent = e.message;
+      } finally {
+        startBtn.disabled = false;
+      }
+    }
+
+    async function cancelJob(id) {
+      await fetch(`/api/jobs/${id}/cancel`, { method: "POST" });
+      await fetchJobs();
+    }
+
+    async function retryJob(id) {
+      await fetch(`/api/jobs/${id}/retry`, { method: "POST" });
+      await fetchJobs();
+    }
+
+    async function removeJob(id) {
+      await fetch(`/api/jobs/${id}`, { method: "DELETE" });
+      openLogIds.delete(id);
+      await fetchJobs();
+    }
+
+    function toggleJobLog(id, isOpen) {
+      if (isOpen) openLogIds.add(id);
+      else openLogIds.delete(id);
+    }
+
+    function inferZipFilename(paths) {
+      const folders = new Set(
+        paths.map(p => (p.includes("/") ? p.split("/")[0] : "")).filter(Boolean)
+      );
+      if (folders.size === 1) {
+        return Array.from(folders)[0] + ".zip";
+      }
+      const pathSet = new Set(paths);
+      for (const j of latestJobs) {
+        if (j.playlist_title && (j.downloaded_files || []).some(f => pathSet.has(f))) {
+          return j.playlist_title + ".zip";
+        }
+      }
+      return "youtube-mp3s.zip";
+    }
+
+    async function downloadZip(paths, filename) {
+      if (!paths || !paths.length) return;
+      const finalName = filename || inferZipFilename(paths);
+      zipToast.classList.add("open");
+      zipToastLabel.textContent = `Zipping 0/${paths.length} song(s)...`;
+      zipToastPct.textContent = "0%";
+      zipToastBar.style.width = "0%";
+
+      try {
+        const startRes = await fetch("/api/files/zip/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paths, filename: finalName })
+        });
+        if (!startRes.ok) throw new Error("Failed to start zip");
+        const { zip_id, filename: resolvedName, total } = await startRes.json();
+
+        while (true) {
+          await new Promise(r => setTimeout(r, 150));
+          const stRes = await fetch(`/api/files/zip/${zip_id}/status`);
+          if (!stRes.ok) throw new Error("Lost zip status");
+          const st = await stRes.json();
+
+          zipToastLabel.textContent = `Zipping ${st.done}/${total} song(s)...`;
+          zipToastPct.textContent = `${st.percent}%`;
+          zipToastBar.style.width = `${st.percent}%`;
+
+          if (st.status === "ready") {
+            zipToastLabel.textContent = `Ready: ${resolvedName}`;
+            zipToastPct.textContent = "100%";
+            zipToastBar.style.width = "100%";
+            const a = document.createElement("a");
+            a.href = `/api/files/zip/${zip_id}/download`;
+            a.download = resolvedName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            break;
+          }
+          if (st.status === "failed") {
+            throw new Error(st.error || "Zip failed");
+          }
+        }
+      } catch (e) {
+        zipToastLabel.textContent = e.message || "Zip failed";
+        zipToastPct.textContent = "ERR";
+      }
+      setTimeout(() => zipToast.classList.remove("open"), 3000);
+    }
+
+    async function fetchJobs() {
+      const res = await fetch("/api/jobs");
+      const jobs = await res.json();
+      latestJobs = jobs;
+      if (!jobs.length) {
+        jobsContainer.innerHTML = '<div class="empty">No jobs yet.</div>';
+        return;
+      }
+      jobsContainer.innerHTML = jobs.map(j => {
+        const trackInfo = j.total_tracks
+          ? `${j.completed_tracks}/${j.total_tracks} tracks${j.failed_count ? ` (${j.failed_count} failed)` : ""}`
+          : `Preparing ${j.urls.length} URL(s)`;
+        const isActive = j.status === "queued" || j.status === "downloading" || j.status === "retrying";
+        const canRetry = !isActive && j.failed_count > 0;
+        const canZip = !isActive && j.downloaded_files && j.downloaded_files.length > 0;
+        const zipTitle = (j.playlist_title || `job-${j.id}`) + ".zip";
+        const isLogOpen = openLogIds.has(j.id) ? "open" : "";
+        return `
+          <div class="job-item">
+            <div class="job-head">
+              <div>
+                <strong>#${escapeHtml(j.id)}</strong> [${escapeHtml(j.quality)}k]
+                ${j.playlist_title ? `<span>${escapeHtml(j.playlist_title)}</span>` : ""}
+              </div>
+              <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
+                <span class="status status-${escapeHtml(j.status)}">${escapeHtml(j.status)}</span>
+                ${isActive ? `<button data-tip="Cancel this active job" title="Cancel this active job" onclick="cancelJob('${escapeHtml(j.id)}')">Cancel</button>` : ""}
+                ${canRetry ? `<button data-tip="Retry failed tracks in this job" title="Retry failed tracks in this job" onclick="retryJob('${escapeHtml(j.id)}')">Retry (${j.failed_count})</button>` : ""}
+                ${canZip ? `<button class="btn-primary" data-tip="Download all songs from this job as ${escapeHtml(zipTitle)}" title="Download all songs from this job as ${escapeHtml(zipTitle)}" onclick='downloadZip(${JSON.stringify(j.downloaded_files)}, ${JSON.stringify(zipTitle)})'>Zip (${j.downloaded_files.length})</button>` : ""}
+                <a class="btn-link" data-tip="Export job logs as a .txt file" title="Export job logs as a .txt file" href="/api/jobs/${escapeHtml(j.id)}/logs">Logs .txt</a>
+                ${!isActive ? `<button data-tip="Remove this job from the queue list" title="Remove this job from the queue list" onclick="removeJob('${escapeHtml(j.id)}')">Remove</button>` : ""}
+              </div>
+            </div>
+            <div class="bar"><div class="bar-fill" style="width:${j.progress_percent}%"></div></div>
+            <div class="meta">
+              <span>${escapeHtml(trackInfo)}${j.current_track ? " - " + escapeHtml(j.current_track) : ""}</span>
+              <span>${j.progress_percent}%</span>
+            </div>
+            ${j.error ? `<div style="color:#e87a9f; font-size:11px; margin-top:3px; overflow-wrap:anywhere;">${escapeHtml(j.error)}</div>` : ""}
+            ${j.failed_tracks && j.failed_tracks.length ? `
+              <details open class="failed-box">
+                <summary style="cursor:pointer; font-size:11px; color:#e87a9f; font-weight:bold; display:flex; justify-content:space-between; align-items:center;">
+                  <span>Failed Songs (${j.failed_tracks.length})</span>
+                  <a class="btn-link" data-tip="Export failed songs list as a .txt file" title="Export failed songs list as a .txt file" href="/api/jobs/${escapeHtml(j.id)}/failed" onclick="event.stopPropagation()">Export .txt</a>
+                </summary>
+                <ul style="margin:4px 0 0 16px; padding:0; font-size:11px; color:#eaf2f1;">
+                  ${j.failed_tracks.map(ft => {
+                    const errText = (ft.error || "").slice(0, 180);
+                    return `<li style="margin-bottom:2px;"><a href="${escapeHtml(ft.url)}" target="_blank" rel="noopener">${escapeHtml(ft.title || ft.url)}</a> <span style="color:#6C91BF;">(${ft.attempts} attempts)</span>${errText ? ` — <span style="color:#e87a9f;">${escapeHtml(errText)}</span>` : ""}</li>`;
+                  }).join("")}
+                </ul>
+              </details>
+            ` : ""}
+            <details style="margin-top:4px;" ${isLogOpen} ontoggle="toggleJobLog('${escapeHtml(j.id)}', this.open)">
+              <summary style="cursor:pointer; font-size:11px; color:#a7c0be;">Logs (${j.logs.length})</summary>
+              <pre class="logs">${escapeHtml(j.logs.join("\n"))}</pre>
+            </details>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function fetchFiles() {
+      const res = await fetch("/api/files");
+      allFiles = await res.json();
+      fileCount.textContent = allFiles.length;
+      const totalBytes = allFiles.reduce((acc, f) => acc + (f.size_bytes || 0), 0);
+      totalSizeBadge.textContent = formatBytes(totalBytes);
+      const existing = new Set(allFiles.map(f => f.path));
+      for (const p of Array.from(selectedFiles)) {
+        if (!existing.has(p)) selectedFiles.delete(p);
+      }
+      renderFiles();
+    }
+
+    function updateZipButton() {
+      const count = selectedFiles.size;
+      zipSelectedBtn.disabled = count === 0;
+      deleteSelBtn.disabled = count === 0;
+      clearAllFilesBtn.disabled = allFiles.length === 0;
+      zipSelectedBtn.textContent = count > 0 ? `Zip Selected (${count})` : "Zip Selected";
+      deleteSelBtn.textContent = count > 0 ? `Delete (${count})` : "Delete Selected";
+    }
+
+    function toggleFileSelection(path, checked) {
+      if (checked) selectedFiles.add(path);
+      else selectedFiles.delete(path);
+      updateZipButton();
+    }
+
+    function getFilteredFiles() {
+      const q = fileFilter.value.trim().toLowerCase();
+      return q ? allFiles.filter(f => f.path.toLowerCase().includes(q)) : allFiles;
+    }
+
+    function renderFiles() {
+      const filtered = getFilteredFiles();
+      updateZipButton();
+      if (!filtered.length) {
+        filesContainer.innerHTML = '<div class="empty">No matching MP3 files.</div>';
+        return;
+      }
+
+      filesContainer.innerHTML = filtered.map(f => {
+        const checked = selectedFiles.has(f.path) ? "checked" : "";
+        const subInfo = f.folder ? `${escapeHtml(f.folder)} | ${formatBytes(f.size_bytes)}` : formatBytes(f.size_bytes);
+        return `
+          <div class="file-row">
+            <label class="file-left" style="cursor:pointer;">
+              <input type="checkbox" ${checked} onchange="toggleFileSelection('${escapeHtml(f.path).replace(/'/g, "\\'")}', this.checked)" />
+              <div class="file-name" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</div>
+            </label>
+            <div class="file-actions">
+              <span class="file-sub">${subInfo}</span>
+              <a class="btn-link" data-tip="Download this MP3 file" title="Download this MP3 file" href="/api/files/download?path=${encodeURIComponent(f.path)}">DL</a>
+              <button data-tip="Delete this MP3 file from disk" title="Delete this MP3 file from disk" onclick="deleteFile('${encodeURIComponent(f.path)}')">Del</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function deleteFile(encodedPath) {
+      await fetch(`/api/files?path=${encodedPath}`, { method: "DELETE" });
+      await Promise.all([fetchFiles(), fetchJobs()]);
+    }
+
+    customTemplateInput.addEventListener("input", updatePreview);
+
+    document.querySelectorAll(".token-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        const token = chip.getAttribute("data-token");
+        let val = customTemplateInput.value;
+        const extIdx = val.lastIndexOf(".%(ext)s");
+        let start = customTemplateInput.selectionStart ?? val.length;
+        let end = customTemplateInput.selectionEnd ?? val.length;
+        if (extIdx !== -1 && start > extIdx) {
+          start = extIdx;
+          end = extIdx;
+        }
+        customTemplateInput.value = val.slice(0, start) + token + val.slice(end);
+        customTemplateInput.focus();
+        updatePreview();
+      });
+    });
+
+    updateYtdlpBtn.addEventListener("click", async () => {
+      updateYtdlpBtn.disabled = true;
+      updateYtdlpBtn.textContent = "Updating...";
+      try {
+        const res = await fetch("/api/ytdlp/update", { method: "POST" });
+        const data = await res.json();
+        alert(res.ok ? "yt-dlp updated." : (data.detail || "Update failed"));
+      } finally {
+        updateYtdlpBtn.disabled = false;
+        updateYtdlpBtn.textContent = "Update yt-dlp";
+      }
+    });
+
+    startBtn.addEventListener("click", startDownload);
+    saveDefaultsBtn.addEventListener("click", saveDefaults);
+    refreshFilesBtn.addEventListener("click", fetchFiles);
+    fileFilter.addEventListener("input", renderFiles);
+    selectAllBtn.addEventListener("click", () => {
+      getFilteredFiles().forEach(f => selectedFiles.add(f.path));
+      renderFiles();
+    });
+    clearSelBtn.addEventListener("click", () => {
+      selectedFiles.clear();
+      renderFiles();
+    });
+    clearFinishedBtn.addEventListener("click", async () => {
+      await fetch("/api/jobs/clear", { method: "POST" });
+      await fetchJobs();
+    });
+    zipSelectedBtn.addEventListener("click", () => {
+      const paths = Array.from(selectedFiles);
+      downloadZip(paths, inferZipFilename(paths));
+    });
+    async function bulkDelete(paths, clearArchive = false) {
+      if (!paths.length) return;
+      const res = await fetch("/api/files/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paths, clear_archive: clearArchive })
+      });
+      if (res.ok) {
+        paths.forEach(p => selectedFiles.delete(p));
+        await Promise.all([fetchFiles(), fetchJobs()]);
+      }
+    }
+    deleteSelBtn.addEventListener("click", () => {
+      const paths = Array.from(selectedFiles);
+      if (paths.length && confirm(`Delete ${paths.length} selected MP3 file(s) from disk?`)) {
+        bulkDelete(paths, false);
+      }
+    });
+    clearAllFilesBtn.addEventListener("click", () => {
+      const paths = allFiles.map(f => f.path);
+      if (paths.length && confirm(`Delete ALL ${paths.length} downloaded MP3 file(s) and clear download history for this folder?`)) {
+        bulkDelete(paths, true);
+      }
+    });
+
+    loadSettings();
+    fetchJobs();
+    fetchFiles();
+    setInterval(() => {
+      fetchJobs();
+      fetchFiles();
+    }, 2500);
+  </script>
+</body>
+</html>

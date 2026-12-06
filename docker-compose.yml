@@ -1,0 +1,16 @@
+services:
+  ripstream:
+    build: .
+    container_name: ripstream
+    ports:
+      - "${PORT:-5056}:5056"
+    volumes:
+      - ./data:/app/data
+      - "${HOST_DOWNLOAD_DIR:-./downloads}:/downloads"
+      - "${USERPROFILE:-${HOME:-./downloads}}:/host"
+    environment:
+      - DOWNLOAD_DIR=/downloads
+      - DATA_DIR=/app/data
+      - DEFAULT_AUDIO_QUALITY=${DEFAULT_AUDIO_QUALITY:-192}
+      - CONCURRENT_TRACKS=${CONCURRENT_TRACKS:-6}
+    restart: unless-stopped
