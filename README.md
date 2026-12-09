@@ -16,7 +16,7 @@ A Dockerized web application for bulk-downloading YouTube playlists and videos a
 1. Clone the repository and navigate to the project directory:
 
    ```bash
-   git clone https://github.com/13cb/RipStream.git
+   git clone https://github.com/chailol/RipStream.git
    cd RipStream
    ```
 
